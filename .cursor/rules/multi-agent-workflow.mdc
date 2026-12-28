@@ -1,0 +1,11 @@
+---
+description: Multi-agent engineering workflow — use orchestrator for non-trivial tasks; follow AGENTS.md and core/loop.md
+alwaysApply: true
+---
+
+# Multi-agent workflow
+
+- Read and follow `AGENTS.md`.
+- For non-trivial work, delegate via the `orchestrator` subagent and the loop in `core/loop.md`.
+- Never claim done without verifier PASS and judge PASS.
+- Ask before destructive actions, paid services, production changes, or push.

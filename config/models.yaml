@@ -1,0 +1,133 @@
+# Per-role platform + model configuration. There are two ways to run the loop:
+#
+# 1. Host-independent runner (not tied to any host agent/IDE):
+#      python runner/run.py --request "Add rate limiting to login"
+#    Each role runs as a fresh headless CLI process on the platform named in
+#    `platform`, using that platform's CLI and the configured model. This lets
+#    you mix platforms and models per role (e.g. Claude orchestrator, Codex
+#    eval-writer, Cursor worker, Antigravity verifier). `model` is passed to
+#    that platform's CLI; `inherit` omits --model so the platform's default /
+#    current account model is used. Platform ids: cursor, claude-code,
+#    openai-codex, google-antigravity, opencode. If a role omits `platform`,
+#    the runner uses `runner.default_platform` below (or --platform on the
+#    command line overrides every role for that run).
+# 2. Host-native adapters (optional): one host tool runs all roles as its own
+#    subagents. Native adapters use `models.<platform>` when present;
+#    otherwise they use `model` only if `platform` is unset or matches the
+#    adapter's platform.
+#
+# Example mixed runner setup (uncomment and edit):
+#   roles:
+#     orchestrator:
+#       platform: claude-code
+#       model: opus
+#     eval-writer:
+#       platform: openai-codex
+#       model: inherit
+#     worker:
+#       platform: cursor
+#       model: inherit
+#     verifier:
+#       platform: google-antigravity
+#       model: gemini-3.1-pro-high
+#     judge:
+#       platform: claude-code
+#       model: opus
+#     learner:
+#       platform: opencode
+#       model: provider/model#variant
+#
+# Example: test locally with OpenCode only, a different model per role.
+# OpenCode model selectors are `provider/model` with an optional `#variant`
+# (list what your OpenCode install offers with `opencode models`).
+#   roles:
+#     orchestrator:
+#       platform: opencode
+#       model: inherit
+#     eval-writer:
+#       platform: opencode
+#       model: provider/model-a#high
+#     worker:
+#       platform: opencode
+#       model: provider/model-b
+#     verifier:
+#       platform: opencode
+#       model: inherit
+#     judge:
+#       platform: opencode
+#       model: provider/model-c#high
+#     learner:
+#       platform: opencode
+#       model: provider/model-a
+#   runner:
+#     platforms:
+#       opencode:
+#         command: opencode
+#
+# Use "inherit" to take the platform default model (works on free and paid
+# plans with whatever quota your account has). Never hardcode vendor IDs in
+# /core - only configure them here. The workflow never checks plan type or
+# remaining quota: it runs while the platform account can run the chosen
+# model. Choosing a model your plan does not include is rejected by the
+# platform, not by this template.
+#
+# Platform notes:
+# - Cursor: inherit | <model-id>; runner uses the `cursor-agent` CLI (install
+#   it separately from the Cursor IDE; see Cursor CLI docs)
+# - Claude Code: inherit | haiku | sonnet | opus | fable | <model-id>
+# - OpenAI Codex: inherit | <model-id> (also supports model_reasoning_effort)
+# - Google Antigravity: native agent files use inherit | flash | pro;
+#   the runner passes model slugs from `agy models` (or `inherit`)
+# - OpenCode: inherit | provider/model | provider/model#variant. Run
+#   `opencode models` to see valid selectors for your providers. `inherit`
+#   omits `--model` (and the agent `model:` field), so OpenCode uses its
+#   configured default model. The runner calls `opencode run --auto --archived`
+#   with the prompt on stdin. If `opencode` is not on PATH, set
+#   runner.platforms.opencode.command (use forward slashes on Windows, e.g.
+#   "C:/Users/you/AppData/Local/Programs/ai.opencode.desktop/resources/opencode-cli.exe").
+# - Codex concurrency is capped at 3 by the workflow (values above 3 are
+#   clamped; 1 or 2 can be used for a stricter limit).
+# - `runner.platforms.<id>.extra_args` appends raw CLI flags to every call for
+#   that platform (e.g. "--dangerously-skip-permissions" for fully unattended
+#   Antigravity runs). Read each CLI's permission docs before enabling that.
+
+roles:
+  orchestrator:
+    model: inherit
+  eval-writer:
+    model: inherit
+  worker:
+    model: inherit
+  verifier:
+    model: inherit
+  judge:
+    model: inherit
+  learner:
+    model: inherit
+
+# Host-independent runner settings (optional; defaults shown)
+runner:
+  max_rounds: 3
+  timeout_seconds: 1800
+  # default_platform: claude-code   # used when a role omits `platform`
+  # platforms:                      # optional CLI overrides per platform
+  #   claude-code:
+  #     command: claude
+  #     extra_args: ""
+  #   openai-codex:
+  #     command: codex
+  #     extra_args: ""
+  #   google-antigravity:
+  #     command: agy
+  #     extra_args: ""
+  #   cursor:
+  #     command: cursor-agent
+  #     extra_args: ""
+  #   opencode:
+  #     command: opencode
+  #     extra_args: ""
+
+# Optional Codex-only knobs (ignored by other adapters)
+codex:
+  max_concurrent_threads_per_session: 3
+  # model_reasoning_effort: medium
