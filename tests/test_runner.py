@@ -462,10 +462,11 @@ runner:
             self.assertIsNone(RUNNER.role_platform(cfg, role))
             self.assertEqual(RUNNER.role_model(cfg, role, "claude-code"), "inherit")
         settings = RUNNER.load_settings(cfg)
-        self.assertEqual(settings["max_rounds"], 3)
+        self.assertEqual(settings["max_rounds"], 2)
         self.assertIsNone(settings["default_platform"])
 
     def test_setting_validation(self) -> None:
+        self.assertEqual(RUNNER.load_settings({})["max_rounds"], 2)
         self.assertEqual(RUNNER.load_settings({}, max_rounds_arg=9)["max_rounds"], 3)
         self.assertEqual(RUNNER.load_settings({}, max_rounds_arg=2)["max_rounds"], 2)
         with self.assertRaises(RUNNER.RunnerError):
@@ -798,6 +799,9 @@ class RunnerLoopTests(unittest.TestCase):
             self.assertIn(
                 "Do not spawn or wait for subagents", entry["prompt"]
             )
+            self.assertIn("role-relevant sections", entry["prompt"])
+            self.assertNotIn("File-Based Handoff Protocol", entry["prompt"])
+            self.assertLess(len(entry["prompt"]), 8000)
         # Verifier/judge prompts are fresh-context role prompts.
         self.assertIn("verifier (round 1)", by_step["verifier"]["prompt"])
         self.assertIn("verifier returned PASS for round 1", by_step["judge"]["prompt"])
@@ -876,7 +880,7 @@ class RunnerLoopTests(unittest.TestCase):
         judge = self.by_step(entries, "judge")[0]
         self.assertEqual(judge["round"], 2)
         self.assertIn("verifier returned PASS for round 2", judge["prompt"])
-        self.assertIn("Round: 2 of 3", judge["prompt"])
+        self.assertIn("Round: 2 of 2", judge["prompt"])
         # Both verifier rounds are preserved; the latest verdict wins.
         verifier_text = self.handoff("verify-rework", "verifier.md")
         self.assertIn("## Round 1", verifier_text)
@@ -946,26 +950,24 @@ class RunnerLoopTests(unittest.TestCase):
                 "verifier",
                 "worker-2",
                 "verifier",
-                "worker-3",
-                "verifier",
                 "learner-stop",
                 "report-stop",
             ],
         )
         self.assertNotIn("judge", self.steps())
-        self.assertIn("STOPPED after 3 failed round(s) without PASS", out)
+        self.assertIn("STOPPED after 2 failed round(s) without PASS", out)
         self.assertIn("Not done", out)
-        self.assertEqual(self.handoff("never-passes", "round.txt"), "3\n")
+        self.assertEqual(self.handoff("never-passes", "round.txt"), "2\n")
         report = self.handoff("never-passes", "report.md")
         self.assertIn("NOT DONE", report)
         learner_prompt = self.by_step(self.log_entries(), "learner-stop")[0]["prompt"]
-        self.assertIn("STOPPED after 3 failed round(s)", learner_prompt)
+        self.assertIn("STOPPED after 2 failed round(s)", learner_prompt)
         report_prompt = self.by_step(self.log_entries(), "report-stop")[0]["prompt"]
         self.assertIn("NOT DONE", report_prompt)
         state = self.state("never-passes")
         self.assertEqual(state["status"], "max_rounds")
         self.assertEqual(state["next"], "done")
-        self.assertEqual(state["round"], 3)
+        self.assertEqual(state["round"], 2)
         # Resuming a stopped task does not run anything and reports exit 3.
         count = len(self.log_entries())
         rc, out, err = self.run_runner("--task-id", "never-passes", "--resume")
@@ -982,8 +984,8 @@ class RunnerLoopTests(unittest.TestCase):
         )
         self.assertEqual(rc, 3, out + err)
         steps = self.steps()
-        self.assertEqual(steps.count("verifier"), 3)
-        self.assertEqual(steps.count("judge"), 3)
+        self.assertEqual(steps.count("verifier"), 2)
+        self.assertEqual(steps.count("judge"), 2)
         self.assertEqual(steps.count("learner-stop"), 1)
         self.assertEqual(steps.count("report-stop"), 1)
         self.assertEqual(steps[-2:], ["learner-stop", "report-stop"])

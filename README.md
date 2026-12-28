@@ -22,8 +22,9 @@ copy-paste brittle prompts per IDE.
 request → criteria → eval-writer → worker(s) → verifier → judge → learner → report
 ```
 
-On FAIL, evidence returns to a worker. Stop after **3** failed rounds and ask
-the human. Never report **done** without **PASS** from both verifier and judge.
+On FAIL, evidence returns to a worker. Stop after at most **3** failed rounds
+(runner default **2**) and ask the human. Never report **done** without
+**PASS** from both verifier and judge.
 
 ## Roles
 
@@ -104,7 +105,7 @@ hardcoded model names**).
   is never faked.
 - **Paid plans:** the loop continues through all roles and rounds without
   pausing for cost. Only the safety gates (destructive actions, paid services,
-  production changes, pushing) and the 3-round limit stop it.
+  production changes, pushing) and the round limit stop it.
 - **You choose the platform and the model per role.** Under the
   host-independent runner, `roles.<role>.platform` selects which platform's
   headless CLI runs that role, and `roles.<role>.model` selects the model passed
@@ -203,7 +204,7 @@ roles:
     model: haiku
 
 runner:
-  max_rounds: 3
+  max_rounds: 2          # 1-3; lower = fewer rework passes and fewer tokens
   timeout_seconds: 1800
   # default_platform: claude-code   # used when a role omits `platform`
   # platforms:                      # optional CLI path / extra flags per platform
@@ -309,7 +310,7 @@ The runner:
   verifier → judge → learner → orchestrator report. Verifier FAIL goes straight
   to a rework worker with the failure evidence (judge is skipped that round);
   judge FAIL goes to a rework worker with judge evidence. Rounds increment up to
-  `runner.max_rounds` (default 3, capped at 3);
+  `runner.max_rounds` (default 2, capped at 3);
 - validates `plan.json`: 1–3 tasks, each with a non-empty title/instructions and
   non-overlapping `files` scopes. If `plan.json` is missing, one worker follows
   `plan.md`;
@@ -411,8 +412,24 @@ quota/tokens and needs your explicit go-ahead.
   dispatched sequentially (one fresh CLI process each), and every round adds
   full verifier/judge passes.
 - Verifier + judge add full passes even when workers were cheap.
-- Failed rounds (up to 3) re-run workers and verification — budget accordingly.
-- Prefer `inherit` or smaller models for eval-writer / learner if your platform allows.
+- Failed rounds (up to `runner.max_rounds`, default 2, max 3) re-run workers and
+  verification — budget accordingly.
+
+### Token-saving checklist
+
+- Use a **strong model for orchestrator/judge** (prevents rework) and
+  **cheaper/free models for eval-writer, learner, and mechanical workers**.
+- Prefer lower reasoning variants where supported (e.g.
+  `provider/model#low`; Codex `model_reasoning_effort`).
+- Keep `runner.max_rounds` at **1-2** for most tasks; pass `--max-rounds 3`
+  only when rework is genuinely expected.
+- Let the orchestrator plan **1 worker task** by default; split into 2-3 only
+  for independent, non-overlapping scopes.
+- Keep handoffs, criteria, evals, and evidence concise — every later role
+  re-reads them. Do not paste large logs or full files into handoffs.
+- Adapters no longer embed `loop.md` / `handoff.md` in every agent file; roles
+  point at `core/loop.md` / `core/handoff.md` and read only relevant sections.
+- Do not run the full loop for trivial one-line changes; use a single chat.
 
 ## Limitations
 

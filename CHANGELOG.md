@@ -52,6 +52,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   for `role_platform` / cross-platform model fallback, and for runner install
   and overwrite protection. README now documents all six roles and both modes.
 
+### Changed
+
+- **Token optimization:** adapter agent files no longer embed the full
+  `core/loop.md` and `core/handoff.md` (~9 KB duplicated per role); they point at
+  the shared protocol and read only role-relevant sections. All role prompts
+  were compacted (~80% smaller native agent files), runner prompts were trimmed
+  and now instruct concise handoffs/evidence, the plan prompt prefers one worker
+  task, and `runner.max_rounds` now defaults to **2** (still capped at 3).
+  `config/models.yaml` and README document token-saving model/round choices.
+
 ### Fixed
 
 - Config parsing now strips trailing `# comments` from unquoted scalar values

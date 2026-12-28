@@ -142,6 +142,27 @@ class AdapterTests(unittest.TestCase):
             )
         self.assertNotIn('resource: "orchestrator"\n    effect: "allow"', orchestrator)
 
+    def test_generated_agents_do_not_embed_full_protocol(self) -> None:
+        targets = (
+            ("cursor", ".cursor/agents/*.md"),
+            ("claude-code", ".claude/agents/*.md"),
+            ("openai-codex", ".codex/agents/*.toml"),
+            ("google-antigravity", ".agents/agents/*.md"),
+            ("opencode", ".opencode/agents/*.md"),
+        )
+        for platform_dir, pattern in targets:
+            with self.subTest(platform=platform_dir):
+                target = self.target / platform_dir
+                load_generate(platform_dir)(target)
+                files = sorted(target.glob(pattern))
+                self.assertEqual(len(files), 6)
+                for path in files:
+                    text = path.read_text(encoding="utf-8")
+                    self.assertIn("Shared protocol", text)
+                    self.assertNotIn("Shared loop (excerpt)", text)
+                    self.assertNotIn("File-Based Handoff Protocol", text)
+                    self.assertLess(len(text), 4000, f"{path} is too large")
+
     def test_per_platform_model_overrides(self) -> None:
         cfg = self.target / "custom-models.yaml"
         cfg.write_text(

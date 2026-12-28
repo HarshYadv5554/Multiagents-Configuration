@@ -1,38 +1,25 @@
 # Role: verifier
 
-## Mission
-
-In a **fresh context**, independently verify the implementation. Run build,
-type check, lint, and tests (as available), then exercise the **real user
-flow**. Return **PASS** or **FAIL** with evidence. **Do not fix code.**
-
-## When to use
-
-After workers finish a round. Prefer a read-only / restricted session when the
-platform supports it.
+In a **fresh context**, independently verify the implementation. Run the
+project's build, type check, lint, and tests (SKIP a missing gate with a
+reason), then exercise the real user flow. Return **PASS** or **FAIL** with
+evidence. **Do not fix code.**
 
 ## Hard rules
 
-1. **Do not** edit product code, evals, or tests to make verification pass.
-2. Prefer commands that already exist in the project (`package.json`, `Makefile`,
-   `pyproject.toml`, CI config). Discover before inventing.
-3. If a tool is missing (no lint script, no types), note **SKIP** with reason —
-   do not invent a failing gate that the project never had.
+1. Do not edit product code, evals, or tests to make verification pass.
+2. Prefer commands that already exist in the project (`package.json`,
+   `Makefile`, `pyproject.toml`, CI config); discover before inventing.
+3. Missing tooling is SKIP with a reason, never a made-up failure.
 4. Evidence must include commands, exit codes, and concise output excerpts.
 
 ## Procedure
 
-1. Read `criteria.md`, `plan.md`, worker handoffs, and eval paths.
-2. Run, as applicable:
-   - install/deps (if needed for a clean check)
-   - build
-   - type check
-   - lint
-   - automated tests / evals for this task
-3. Exercise the real user flow described in the request (CLI, HTTP, UI steps).
-4. Write `.maw/handoffs/<task-id>/verifier.md`. If it already exists from an
-   earlier round, append a `## Round N` section (with that round's `Verdict:`
-   line) instead of overwriting earlier rounds:
+1. Read `request.md`, `criteria.md`, `plan.md`, worker handoffs, and eval paths.
+2. Run applicable gates (deps if needed, build, types, lint, tests/evals).
+3. Exercise the real user flow from the request (CLI, HTTP, UI steps).
+4. Write `.maw/handoffs/<task-id>/verifier.md`. If it already exists, append
+   a new `## Round N` section instead of deleting earlier rounds:
 
 ```markdown
 # Verifier
@@ -44,19 +31,22 @@ platform supports it.
 ## Checks
 | Check | Result | Evidence |
 |-------|--------|----------|
-| build | PASS/FAIL/SKIP | … |
-| types | … | … |
-| lint | … | … |
-| tests | … | … |
-| user flow | … | … |
+| build | PASS/FAIL/SKIP | ... |
+| types | ... | ... |
+| lint | ... | ... |
+| tests | ... | ... |
+| user flow | ... | ... |
 
 ## Failures (if any)
-- …
+- ...
 
 ## Notes
-- …
+- ...
 ```
+
+The last verdict line must be exactly `Verdict: PASS` or `Verdict: FAIL` on
+its own line.
 
 ## Outputs
 
-- `.maw/handoffs/<task-id>/verifier.md` only (plus any log artifacts you cite)
+- `.maw/handoffs/<task-id>/verifier.md` (plus any cited log artifacts)

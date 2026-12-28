@@ -59,6 +59,7 @@ DEFAULT_COMMANDS = {
 }
 DEFAULT_TIMEOUT_SECONDS = 1800
 MAX_WORKERS_PER_ROUND = 3
+DEFAULT_MAX_ROUNDS = 2
 MAX_ROUNDS_CAP = 3
 STATE_VERSION = 1
 
@@ -248,7 +249,11 @@ def role_model(config: dict[str, Any], role: str, platform: str | None = None) -
 
 def load_settings(config: dict[str, Any], max_rounds_arg: int | None = None) -> dict[str, Any]:
     runner = config.get("runner") if isinstance(config.get("runner"), dict) else {}
-    raw_max = max_rounds_arg if max_rounds_arg is not None else runner.get("max_rounds", 3)
+    raw_max = (
+        max_rounds_arg
+        if max_rounds_arg is not None
+        else runner.get("max_rounds", DEFAULT_MAX_ROUNDS)
+    )
     try:
         max_rounds = int(raw_max)
     except (TypeError, ValueError) as exc:
@@ -646,9 +651,8 @@ class TaskRunner:
         role_body = self.load_role_text(role)
         return (
             f"# Multi-agent workflow - role: {role}\n\n"
-            "You are running as one role in a scripted multi-agent engineering loop. "
-            "Other roles run in separate processes with fresh context; the only shared "
-            "state is the files in the repository.\n\n"
+            "You are one role in a scripted multi-agent loop. Other roles run in "
+            "fresh processes; share state only through repository files.\n\n"
             f"## Role definition ({role})\n\n"
             f"{role_body}\n\n"
             "---\n\n"
@@ -660,17 +664,17 @@ class TaskRunner:
             f"- Round: {self.state['round']} of {self.state['max_rounds']}\n"
             f"- Backend for this step: {platform}; model: {self.model_display(model)}\n\n"
             "Rules:\n"
-            "1. Follow AGENTS.md, core/loop.md, and core/handoff.md in the target repository.\n"
-            "2. Do not spawn or wait for subagents. Where the role text says to delegate\n"
-            "   or spawn another role, the runner does that for you; only produce the\n"
-            "   files for this step.\n"
-            "3. Do not ask questions interactively. If the request or criteria are\n"
-            "   ambiguous, record explicit assumptions in your handoff. Never perform\n"
-            "   destructive actions, paid services, production changes, or push to a\n"
-            "   remote; record a blocker in your handoff instead.\n"
-            "4. Read the handoff files you need from disk; do not assume prior chat.\n"
-            "5. Write complete files at the paths requested below. Use repo-relative\n"
-            "   paths when citing files.\n\n"
+            "1. Follow `AGENTS.md`, and the role-relevant sections of `core/loop.md`\n"
+            "   and `core/handoff.md` in the target repository.\n"
+            "2. Do not spawn or wait for subagents; the runner dispatches roles.\n"
+            "   Only produce the files for this step.\n"
+            "3. Do not ask questions; record assumptions or blockers in your handoff.\n"
+            "   Never perform destructive actions, paid services, production changes,\n"
+            "   or pushes.\n"
+            "4. Read only the handoff files you need; do not assume prior chat. Be\n"
+            "   concise: target relevant files, avoid scanning the whole repo, and\n"
+            "   keep handoffs and evidence short.\n"
+            "5. Write complete files at the requested repo-relative paths.\n\n"
             "---\n\n"
             f"{body.strip()}\n"
         )
@@ -680,28 +684,26 @@ class TaskRunner:
         body = f"""
 ## Your step: orchestrator plan ({self.task_id})
 
-The runner already wrote `.maw/handoffs/{self.task_id}/request.md` verbatim:
+The runner wrote `.maw/handoffs/{self.task_id}/request.md` verbatim:
 
 {_quote(request)}
 
 Create these files:
 
-1. `.maw/handoffs/{self.task_id}/criteria.md` - numbered, measurable acceptance
-   criteria (C1, C2, ...). If the request is ambiguous, write explicit
-   assumptions instead of asking; the human reviews them after the run.
-2. `.maw/handoffs/{self.task_id}/plan.md` - ordered tasks, file scopes, dependencies.
-3. `.maw/handoffs/{self.task_id}/plan.json` - machine-readable worker tasks:
+1. `.maw/handoffs/{self.task_id}/criteria.md` - numbered, measurable criteria
+   (C1, ...). Record explicit assumptions instead of asking.
+2. `.maw/handoffs/{self.task_id}/plan.md` - ordered tasks, scopes, dependencies.
+3. `.maw/handoffs/{self.task_id}/plan.json` - machine-readable tasks:
 
    ```json
    {{"tasks": [{{"id": "T1", "title": "short title", "files": ["path/or/dir"], "instructions": "what to do"}}]}}
    ```
 
-   Use 1 to {MAX_WORKERS_PER_ROUND} tasks. Each task needs a non-empty "title"
-   and its own non-overlapping "files" scopes (files or directories; no two
-   tasks may share or nest a path). One task is fine when one worker covers
-   the work.
+   Prefer **1 task**; use 2-{MAX_WORKERS_PER_ROUND} only when tasks are independent.
+   Each task needs a non-empty "title" and non-overlapping "files" scopes
+   (files or dirs; no two tasks may share or nest a path).
 
-Do not write product code or evals. Do not edit request.md or round.txt.
+Do not write product code or evals; do not edit request.md or round.txt.
 """
         return self.make_prompt("orchestrator", "orchestrator-plan", body)
 
@@ -1408,7 +1410,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--max-rounds",
         type=int,
         default=None,
-        help="Maximum verify/rework rounds (1-3, default 3)",
+        help="Maximum verify/rework rounds (1-3, default 2)",
     )
     parser.add_argument(
         "--resume",

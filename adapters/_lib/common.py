@@ -89,21 +89,16 @@ def load_role_body(role: str, core_dir: Path | None = None) -> str:
     root = core_dir or (repo_root() / "core")
     path = root / "roles" / f"{role}.md"
     body = read_text(path).strip()
-    loop = read_text(root / "loop.md").strip()
-    handoff = read_text(root / "handoff.md").strip()
     return (
         f"{body}\n\n"
         "---\n\n"
-        "## Shared loop (excerpt)\n\n"
-        "Follow the repository files `core/loop.md` and `core/handoff.md` "
-        "when present; otherwise follow the installed copies under the "
-        "multi-agent-workflow package path.\n\n"
-        "<details><summary>loop.md</summary>\n\n"
-        f"{loop}\n\n"
-        "</details>\n\n"
-        "<details><summary>handoff.md</summary>\n\n"
-        f"{handoff}\n\n"
-        "</details>\n"
+        "## Shared protocol\n\n"
+        "Read `AGENTS.md` and the role-relevant sections of `core/loop.md` and "
+        "`core/handoff.md` in the target repository (or the installed copies if "
+        "`core/` is absent). Loop: request -> criteria -> eval-writer -> "
+        "worker(s) -> verifier -> judge -> learner -> report. Done requires "
+        "verifier PASS and judge PASS. Coordinate only through "
+        "`.maw/handoffs/<task-id>/` files.\n"
     )
 
 
